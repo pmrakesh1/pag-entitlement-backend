@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <title>PAG Entitlement Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f6f9; color: #333; }
+        .container { max-width: 1100px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #0056b3; margin-top: 0; }
+        .login-box { max-width: 380px; margin: 40px auto; padding: 25px; border: 1px solid #ddd; border-radius: 8px; background: #fafbfc; }
+        .login-box h2 { margin-top: 0; text-align: center; color: #0056b3; }
+        .login-box input, .login-box button { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border-radius: 4px; border: 1px solid #ccc; }
+        .login-box button { background: #007bff; color: white; border: none; font-weight: bold; cursor: pointer; }
+        .login-box button:hover { background: #0056b3; }
+        .login-hint { font-size: 12px; color: #555; margin-top: 12px; background: #e9ecef; padding: 8px; border-radius: 4px; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; background: #e9f2ff; padding: 10px 15px; border-radius: 6px; margin-bottom: 15px; }
+        .btn-logout { background: #dc3545; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .tabs { display: flex; gap: 10px; border-bottom: 2px solid #007bff; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab-btn { padding: 10px 20px; background: #e9ecef; color: #333; border: none; cursor: pointer; font-weight: bold; border-radius: 6px 6px 0 0; }
+        .tab-btn.active { background: #007bff; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 20px; }
+        input, select, textarea, button { padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        textarea { grid-column: 1 / -1; resize: vertical; }
+        .form-actions { grid-column: 1 / -1; display: flex; gap: 10px; }
+        .form-actions button { flex: 1; background: #007bff; color: white; border: none; cursor: pointer; font-weight: bold; padding: 10px; }
+        .form-actions button:hover { background: #0056b3; }
+        .btn-cancel { background: #6c757d !important; display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #007bff; color: white; }
+        .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+        .btn-sm { padding: 4px 8px; font-size: 12px; color: white; border: none; cursor: pointer; border-radius: 3px; font-weight: bold; }
+        .btn-blue { background: #007bff; }
+        .btn-green { background: #28a745; }
+        .btn-yellow { background: #ffc107; color: #212529; }
+        .btn-red { background: #dc3545; }
+        .badge { font-weight: bold; }
+        .status-APPROVED, .status-RESOLVED, .status-CLOSED, .status-ACTIVE_USER { color: #28a745; }
+        .status-REJECTED, .status-INACTIVE_USER { color: #dc3545; }
+        .status-PENDING, .status-OPEN, .status-IN_PROGRESS, .status-ACTIVE { color: #d39e00; }
+        .role-only-msg { color: #555; font-style: italic; margin: 10px 0; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>PAG Entitlement Management Dashboard</h1>
+
+    <!-- LOGIN SECTION -->
+    <div id="loginSection" class="login-box">
+        <h2>लॉगिन करें</h2>
+        <input type="text" id="loginUser" placeholder="Username" required>
+        <input type="password" id="loginPass" placeholder="Password" required>
+        <button onclick="doLogin()">लॉगिन</button>
+        <div id="loginError" style="color:red; text-align:center; margin-top:5px;"></div>
+        <div class="login-hint">
+            <b>डेमो यूज़र:</b><br>
+            • Data Entry: <code>entry</code> / <code>entry123</code><br>
+            • Viewer: <code>viewer</code> / <code>viewer123</code><br>
+            • Admin: <code>admin</code> / <code>admin123</code>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD -->
+    <div id="dashboardSection" style="display:none;">
+        <div class="topbar">
+            <div>लॉगिन यूज़र: <b id="currentUsername"></b> | रोल: <b id="currentRole"></b></div>
+            <button class="btn-logout" onclick="doLogout()">लॉगआउट</button>
+        </div>
+
+		<div class="tabs">
+            <button class="tab-btn active" id="tabBtn_pension" onclick="openTab('pension', this)">Pension</button>
+            <button class="tab-btn" id="tabBtn_gpf" onclick="openTab('gpf', this)">GPF</button>
+            <button class="tab-btn" id="tabBtn_grievance" onclick="openTab('grievance', this)">Grievance</button>
+            <button class="tab-btn" id="tabBtn_loan" onclick="openTab('loan', this)">Loan</button>
+            <button class="tab-btn" id="usersTabBtn" style="display:none; background:#343a40; color:#fff;" onclick="openTab('users', this)">Users (Admin)</button>
+        </div>
+
+        <!-- 1. PENSION TAB -->
+        <div id="pension" class="tab-content active">
+            <div class="form-wrap">
+                <h3 id="p_formTitle">नया पेंशन केस जोड़ें</h3>
+                <form id="pensionForm">
+                    <input type="text" id="p_ppoNumber" placeholder="PPO Number" required>
+                    <input type="text" id="p_employeeName" placeholder="Employee Name" required>
+                    <input type="text" id="p_department" placeholder="Department" required>
+                    <input type="text" id="p_gpfNumber" placeholder="GPF Number" required>
+                    <input type="date" id="p_retirementDate" required>
+                    <input type="number" step="0.01" id="p_monthlyPension" placeholder="Monthly Pension (₹)" required>
+                    <div class="form-actions">
+                        <button type="submit" id="p_submitBtn">पेंशन केस सेव करें</button>
+                        <button type="button" id="p_cancelBtn" class="btn-cancel" onclick="resetPensionForm()">कैंसल करें</button>
+                    </div>
+                </form>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>PPO No.</th><th>नाम</th><th>विभाग</th><th>पेंशन (₹)</th><th>स्टेटस</th><th class="action-col">एक्शन</th></tr>
+                    </thead>
+                    <tbody id="pensionTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. GPF TAB -->
+        <div id="gpf" class="tab-content">
+            <div class="form-wrap">
+                <h3 id="g_formTitle">नया GPF रिकॉर्ड जोड़ें</h3>
+                <form id="gpfForm">
+                    <input type="text" id="g_gpfNumber" placeholder="GPF Number" required>
+                    <input type="text" id="g_employeeName" placeholder="Employee Name" required>
+                    <select id="g_transactionType" required>
+                        <option value="SUBSCRIPTION">SUBSCRIPTION</option>
+                        <option value="WITHDRAWAL">WITHDRAWAL</option>
+                        <option value="INTEREST">INTEREST</option>
+                        <option value="REFUND">REFUND</option>
+                    </select>
+                    <input type="number" step="0.01" id="g_amount" placeholder="Amount (₹)" required>
+                    <input type="number" step="0.01" id="g_closingBalance" placeholder="Closing Balance (₹)">
+                    <input type="date" id="g_transactionDate">
+                    <div class="form-actions">
+                        <button type="submit" id="g_submitBtn">GPF रिकॉर्ड सेव करें</button>
+                        <button type="button" id="g_cancelBtn" class="btn-cancel" onclick="resetGpfForm()">कैंसल करें</button>
+                    </div>
+                </form>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>GPF No.</th><th>नाम</th><th>प्रकार</th><th>राशि (₹)</th><th>बैलेंस (₹)</th><th>तारीख़</th><th class="action-col">एक्शन</th></tr>
+                    </thead>
+                    <tbody id="gpfTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. GRIEVANCE TAB -->
+        <div id="grievance" class="tab-content">
+            <div class="form-wrap">
+                <h3 id="gr_formTitle">नई शिकायत (Grievance) दर्ज करें</h3>
+                <form id="grievanceForm">
+                    <input type="text" id="gr_ticketNumber" placeholder="Ticket Number" required>
+                    <input type="text" id="gr_employeeName" placeholder="Employee Name" required>
+                    <select id="gr_category" required>
+                        <option value="PENSION">PENSION</option>
+                        <option value="GPF">GPF</option>
+                        <option value="LOAN">LOAN</option>
+                        <option value="OTHER">OTHER</option>
+                    </select>
+                    <textarea id="gr_description" rows="2" placeholder="शिकायत का विवरण..." required></textarea>
+                    <div class="form-actions">
+                        <button type="submit" id="gr_submitBtn">शिकायत दर्ज करें</button>
+                        <button type="button" id="gr_cancelBtn" class="btn-cancel" onclick="resetGrievanceForm()">कैंसल करें</button>
+                    </div>
+                </form>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>टिकट नं.</th><th>नाम</th><th>कैटेगरी</th><th>विवरण</th><th>स्टेटस</th><th class="action-col">एक्शन</th></tr>
+                    </thead>
+                    <tbody id="grievanceTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. LOAN TAB -->
+        <div id="loan" class="tab-content">
+            <div class="form-wrap">
+                <h3 id="l_formTitle">नया लोन रिकॉर्ड जोड़ें</h3>
+                <form id="loanForm">
+                    <input type="text" id="l_loanAccountNo" placeholder="Loan Account No" required>
+                    <input type="text" id="l_employeeName" placeholder="Employee Name" required>
+                    <select id="l_loanType" required>
+                        <option value="HBA">HBA</option>
+                        <option value="MCA">MCA</option>
+                        <option value="FESTIVAL">FESTIVAL</option>
+                        <option value="PERSONAL">PERSONAL</option>
+                    </select>
+                    <input type="number" step="0.01" id="l_sanctionedAmount" placeholder="Sanctioned Amount (₹)" required>
+                    <input type="number" step="0.01" id="l_outstandingAmount" placeholder="Outstanding Amount (₹)">
+                    <div class="form-actions">
+                        <button type="submit" id="l_submitBtn">लोन रिकॉर्ड सेव करें</button>
+                        <button type="button" id="l_cancelBtn" class="btn-cancel" onclick="resetLoanForm()">कैंसल करें</button>
+                    </div>
+                </form>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>ID</th><th>लोन अकाउंट</th><th>नाम</th><th>प्रकार</th><th>स्वीकृत (₹)</th><th>बकाया (₹)</th><th>स्टेटस</th><th class="action-col">एक्शन</th></tr>
+                    </thead>
+                    <tbody id="loanTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+                <!-- 5. USERS TAB (Admin Only) -->
+        <div id="users" class="tab-content">
+            <h3 id="u_formTitle">नया यूज़र बनाएँ</h3>
+            <form id="userForm" onsubmit="return saveUser(event);">
+                <input type="text" id="u_username" placeholder="Username" required>
+                <input type="password" id="u_password" placeholder="Password (एडिट में खाली छोड़ सकते हैं)">
+                <input type="text" id="u_fullName" placeholder="Full Name" required>
+                <select id="u_role" required>
+                    <option value="ENTRY">ENTRY (सिर्फ़ डेटा एंट्री)</option>
+                    <option value="VIEWER">VIEWER (सिर्फ़ देखने वाला)</option>
+                    <option value="DEPT_ADMIN">DEPT_ADMIN (Department Admin)</option>
+                    <option value="ADMIN">ADMIN (सभी विभाग - Super Admin)</option>
+                </select>
+
+                <select id="u_department" required>
+                    <option value="ALL">ALL (सभी सेक्शन)</option>
+                    <option value="PENSION">PENSION</option>
+                    <option value="GPF">GPF</option>
+                    <option value="LOAN">LOAN</option>
+                </select>
+                <div class="form-actions">
+                    <button type="submit" id="u_submitBtn">यूज़र सेव करें</button>
+                    <button type="button" id="u_cancelBtn" class="btn-cancel" onclick="resetUserForm()">कैंसल करें</button>
+                </div>
+            </form>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>पूरा नाम</th>
+                        <th>रोल</th>
+                        <th>Department</th>
+                        <th>स्टेटस</th>
+                        <th>एक्शन</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody"></tbody>
+            </table>
+        </div>
+
+
+        <p id="entryNote" class="role-only-msg" style="display:none;">
+            आप <b>Data Entry</b> रोल से लॉगिन हैं—आप केवल नया रिकॉर्ड जोड़ सकते हैं, पुराने रिकॉर्ड देख या बदल नहीं सकते।
+        </p>
+    </div>
+</div>
+
+<script>
+    let authHeader = null;
+    let userRole = null;
+    let pensionData = [], gpfData = [], grievanceData = [], loanData = [], usersData = [];
+    let editIds = { pension: null, gpf: null, grievance: null, loan: null, user: null };
+    let userDept = 'ALL';
+    
+
+    async function apiFetch(url, options = {}) {
+        options.headers = options.headers || {};
+        if (authHeader) options.headers['Authorization'] = authHeader;
+        return fetch(url, options);
+    }
+
+    async function doLogin() {
+        const u = document.getElementById('loginUser').value.trim();
+        const p = document.getElementById('loginPass').value;
+        const header = 'Basic ' + btoa(u + ':' + p);
+        const res = await fetch('/api/auth/me', { headers: { 'Authorization': header } });
+        if (!res.ok) {
+            document.getElementById('loginError').innerText = 'ग़लत Username/Password या यूज़र डीएक्टिवेटेड है!';
+            return;
+        }
+        const info = await res.json();
+        authHeader = header;
+        userRole = info.role;
+        userDept = (info.department || 'ALL').toUpperCase();
+        document.getElementById('currentUsername').innerText = info.username;
+        document.getElementById('currentRole').innerText = `${info.role} (${userDept})`;
+
+       // userRole = info.role;
+       // userDept = info.department || 'ALL';
+       //document.getElementById('currentRole').innerText = `${info.role} (${userDept})`;
+
+        //document.getElementById('currentUsername').innerText = info.username;
+        //document.getElementById('currentRole').innerText = info.role;
+        document.getElementById('loginError').innerText = '';
+        document.getElementById('loginSection').style.display = 'none';
+        document.getElementById('dashboardSection').style.display = 'block';
+        applyRoleUI();
+        if (canView()) loadPensions();
+    }
+
+    function doLogout() {
+        authHeader = null; userRole = null;
+        document.getElementById('loginPass').value = '';
+        document.getElementById('dashboardSection').style.display = 'none';
+        document.getElementById('loginSection').style.display = 'block';
+    }
+
+   // function canAdd() { return userRole === 'ROLE_ENTRY' || userRole === 'ROLE_ADMIN'; }
+    //function canView() { return userRole === 'ROLE_VIEWER' || userRole === 'ROLE_ADMIN'; }
+    //function isAdmin() { return userRole === 'ROLE_ADMIN'; }
+
+    function isFullAdmin() { return userRole === 'ROLE_ADMIN'; }
+    function isAdmin()     { return userRole === 'ROLE_ADMIN' || userRole === 'ROLE_DEPT_ADMIN'; }
+    function canAdd()      { return userRole === 'ROLE_ENTRY' || isAdmin(); }
+    function canView()     { return userRole === 'ROLE_VIEWER' || isAdmin(); }
+
+
+        function applyRoleUI() {
+        const dept = (userDept || 'ALL').trim().toUpperCase();
+        //const showAll = isAdmin() || dept === 'ALL';
+        const showAll = isFullAdmin() || dept === 'ALL';
+
+
+        const pBtn  = document.getElementById('tabBtn_pension');
+        const gBtn  = document.getElementById('tabBtn_gpf');
+        const lBtn  = document.getElementById('tabBtn_loan');
+        const grBtn = document.getElementById('tabBtn_grievance');
+        const uBtn  = document.getElementById('usersTabBtn');
+
+        if (pBtn)  pBtn.style.display  = (showAll || dept === 'PENSION') ? 'inline-block' : 'none';
+        if (gBtn)  gBtn.style.display  = (showAll || dept === 'GPF')     ? 'inline-block' : 'none';
+        if (lBtn)  lBtn.style.display  = (showAll || dept === 'LOAN')    ? 'inline-block' : 'none';
+        if (grBtn) grBtn.style.display = 'inline-block';
+        if (uBtn)  uBtn.style.display  = isAdmin() ? 'inline-block' : 'none';
+
+        document.querySelectorAll('.form-wrap').forEach(el => el.style.display = canAdd() ? 'block' : 'none');
+        document.querySelectorAll('.table-wrap').forEach(el => el.style.display = canView() ? 'block' : 'none');
+        document.querySelectorAll('.action-col').forEach(el => el.style.display = isAdmin() ? '' : 'none');
+        document.getElementById('entryNote').style.display = (userRole === 'ROLE_ENTRY') ? 'block' : 'none';
+
+        // Pehla visible tab kholein
+        const defaultTab = (showAll || dept === 'PENSION') ? 'pension'
+                         : (dept === 'GPF') ? 'gpf'
+                         : (dept === 'LOAN') ? 'loan'
+                         : 'grievance';
+        const defaultBtn = document.getElementById('tabBtn_' + defaultTab);
+        if (defaultBtn) openTab(defaultTab, defaultBtn);
+
+        const deptSelect = document.getElementById('u_department');
+        if (deptSelect) {
+            if (!isFullAdmin() && isAdmin()) {
+                deptSelect.value = dept;
+                deptSelect.disabled = true;
+            } else {
+                deptSelect.disabled = false;
+            }
+        }
+
+    }
+
+
+
+
+    function openTab(tabName, btn) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabName).classList.add('active');
+        btn.classList.add('active');
+        if (tabName === 'users' && isAdmin()) { loadUsers(); return; }
+        if (!canView()) return;
+        if (tabName === 'pension') loadPensions();
+        if (tabName === 'gpf') loadGpf();
+        if (tabName === 'grievance') loadGrievances();
+        if (tabName === 'loan') loadLoans();
+    }
+
+    async function patchStatus(url, status, reloadFn) {
+        const res = await apiFetch(`${url}?status=${status}`, { method: 'PATCH' });
+        if (res.ok) reloadFn(); else alert('Status अपडेट करने में एरर या अनुमति नहीं!');
+    }
+
+    async function deleteItem(url, reloadFn) {
+        if (!confirm('क्या आप इस रिकॉर्ड को डिलीट करना चाहते हैं?')) return;
+        const res = await apiFetch(url, { method: 'DELETE' });
+        if (res.ok) reloadFn(); else alert('डिलीट करने में एरर या अनुमति नहीं!');
+    }
+
+    // --- 1. PENSION ---
+    async function loadPensions() {
+        const res = await apiFetch('/api/pension');
+        if (!res.ok) return;
+        pensionData = await res.json();
+        document.getElementById('pensionTableBody').innerHTML = pensionData.map(i => `
+            <tr>
+                <td>${i.id}</td><td>${i.ppoNumber}</td><td>${i.employeeName}</td>
+                <td>${i.department}</td><td>${i.monthlyPension}</td>
+                <td class="badge status-${i.status}">${i.status}</td>
+                ${isAdmin() ? `<td class="actions">
+                    <button class="btn-sm btn-blue" onclick="editPension(${i.id})">Edit</button>
+                    <button class="btn-sm btn-green" onclick="patchStatus('/api/pension/${i.id}/status','APPROVED',loadPensions)">Approve</button>
+                    <button class="btn-sm btn-yellow" onclick="patchStatus('/api/pension/${i.id}/status','REJECTED',loadPensions)">Reject</button>
+                    <button class="btn-sm btn-red" onclick="deleteItem('/api/pension/${i.id}',loadPensions)">Delete</button>
+                </td>` : ''}
+            </tr>`).join('');
+    }
+    function editPension(id) {
+        const i = pensionData.find(x => x.id === id);
+        editIds.pension = id;
+        p_ppoNumber.value = i.ppoNumber; p_employeeName.value = i.employeeName;
+        p_department.value = i.department; p_gpfNumber.value = i.gpfNumber;
+        p_retirementDate.value = i.retirementDate || ''; p_monthlyPension.value = i.monthlyPension;
+        p_formTitle.innerText = `पेंशन केस एडिट करें (ID: ${id})`;
+        p_submitBtn.innerText = 'अपडेट सेव करें'; p_cancelBtn.style.display = 'block';
+    }
+    function resetPensionForm() {
+        editIds.pension = null; pensionForm.reset();
+        p_formTitle.innerText = 'नया पेंशन केस जोड़ें';
+        p_submitBtn.innerText = 'पेंशन केस सेव करें'; p_cancelBtn.style.display = 'none';
+    }
+    document.getElementById('pensionForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const isEdit = editIds.pension !== null;
+        const url = isEdit ? `/api/pension/${editIds.pension}` : '/api/pension';
+        const res = await apiFetch(url, {
+            method: isEdit ? 'PUT' : 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({
+                ppoNumber: p_ppoNumber.value, employeeName: p_employeeName.value,
+                department: p_department.value, gpfNumber: p_gpfNumber.value,
+                retirementDate: p_retirementDate.value, monthlyPension: parseFloat(p_monthlyPension.value),
+                status: isEdit ? pensionData.find(x => x.id === editIds.pension).status : 'PENDING'
+            })
+        });
+        if (res.ok) { alert('पेंशन केस सफलतापूर्वक सेव हुआ!'); resetPensionForm(); if (canView()) loadPensions(); }
+        else alert('Error! PPO Number unique होना चाहिए या अनुमति नहीं है।');
+    });
+
+    // --- 2. GPF ---
+    async function loadGpf() {
+        const res = await apiFetch('/api/gpf');
+        if (!res.ok) return;
+        gpfData = await res.json();
+        document.getElementById('gpfTableBody').innerHTML = gpfData.map(i => `
+            <tr>
+                <td>${i.id}</td><td>${i.gpfNumber}</td><td>${i.employeeName}</td>
+                <td>${i.transactionType}</td><td>${i.amount}</td><td>${i.closingBalance ?? '-'}</td><td>${i.transactionDate ?? '-'}</td>
+                ${isAdmin() ? `<td class="actions">
+                    <button class="btn-sm btn-blue" onclick="editGpf(${i.id})">Edit</button>
+                    <button class="btn-sm btn-red" onclick="deleteItem('/api/gpf/${i.id}',loadGpf)">Delete</button>
+                </td>` : ''}
+            </tr>`).join('');
+    }
+    function editGpf(id) {
+        const i = gpfData.find(x => x.id === id);
+        editIds.gpf = id;
+        g_gpfNumber.value = i.gpfNumber; g_employeeName.value = i.employeeName;
+        g_transactionType.value = i.transactionType; g_amount.value = i.amount;
+        g_closingBalance.value = i.closingBalance ?? ''; g_transactionDate.value = i.transactionDate ?? '';
+        g_formTitle.innerText = `GPF रिकॉर्ड एडिट करें (ID: ${id})`;
+        g_submitBtn.innerText = 'अपडेट सेव करें'; g_cancelBtn.style.display = 'block';
+    }
+    function resetGpfForm() {
+        editIds.gpf = null; gpfForm.reset();
+        g_formTitle.innerText = 'नया GPF रिकॉर्ड जोड़ें';
+        g_submitBtn.innerText = 'GPF रिकॉर्ड सेव करें'; g_cancelBtn.style.display = 'none';
+    }
+    document.getElementById('gpfForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const isEdit = editIds.gpf !== null;
+        const url = isEdit ? `/api/gpf/${editIds.gpf}` : '/api/gpf';
+        const res = await apiFetch(url, {
+            method: isEdit ? 'PUT' : 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({
+                gpfNumber: g_gpfNumber.value, employeeName: g_employeeName.value,
+                transactionType: g_transactionType.value, amount: parseFloat(g_amount.value),
+                closingBalance: g_closingBalance.value ? parseFloat(g_closingBalance.value) : null,
+                transactionDate: g_transactionDate.value || null
+            })
+        });
+        if (res.ok) { alert('GPF रिकॉर्ड सफलतापूर्वक सेव हुआ!'); resetGpfForm(); if (canView()) loadGpf(); }
+        else alert('GPF रिकॉर्ड सेव/अपडेट करने में एरर!');
+    });
+
+    // --- 3. GRIEVANCE ---
+    async function loadGrievances() {
+        const res = await apiFetch('/api/grievance');
+        if (!res.ok) return;
+        grievanceData = await res.json();
+        document.getElementById('grievanceTableBody').innerHTML = grievanceData.map(i => `
+            <tr>
+                <td>${i.id}</td><td>${i.ticketNumber}</td><td>${i.employeeName}</td>
+                <td>${i.category}</td><td>${i.description}</td>
+                <td class="badge status-${i.status}">${i.status}</td>
+                ${isAdmin() ? `<td class="actions">
+                    <button class="btn-sm btn-blue" onclick="editGrievance(${i.id})">Edit</button>
+                    <button class="btn-sm btn-yellow" onclick="patchStatus('/api/grievance/${i.id}/status','IN_PROGRESS',loadGrievances)">In Progress</button>
+                    <button class="btn-sm btn-green" onclick="patchStatus('/api/grievance/${i.id}/status','RESOLVED',loadGrievances)">Resolve</button>
+                    <button class="btn-sm btn-red" onclick="deleteItem('/api/grievance/${i.id}',loadGrievances)">Delete</button>
+                </td>` : ''}
+            </tr>`).join('');
+    }
+    function editGrievance(id) {
+        const i = grievanceData.find(x => x.id === id);
+        editIds.grievance = id;
+        gr_ticketNumber.value = i.ticketNumber; gr_employeeName.value = i.employeeName;
+        gr_category.value = i.category; gr_description.value = i.description;
+        gr_formTitle.innerText = `शिकायत एडिट करें (ID: ${id})`;
+        gr_submitBtn.innerText = 'अपडेट सेव करें'; gr_cancelBtn.style.display = 'block';
+    }
+    function resetGrievanceForm() {
+        editIds.grievance = null; grievanceForm.reset();
+        gr_formTitle.innerText = 'नई शिकायत (Grievance) दर्ज करें';
+        gr_submitBtn.innerText = 'शिकायत दर्ज करें'; gr_cancelBtn.style.display = 'none';
+    }
+    document.getElementById('grievanceForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const isEdit = editIds.grievance !== null;
+        const url = isEdit ? `/api/grievance/${editIds.grievance}` : '/api/grievance';
+        const res = await apiFetch(url, {
+            method: isEdit ? 'PUT' : 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({
+                ticketNumber: gr_ticketNumber.value, employeeName: gr_employeeName.value,
+                category: gr_category.value, description: gr_description.value,
+                status: isEdit ? grievanceData.find(x => x.id === editIds.grievance).status : 'OPEN'
+            })
+        });
+        if (res.ok) { alert('शिकायत सफलतापूर्वक दर्ज हुई!'); resetGrievanceForm(); if (canView()) loadGrievances(); }
+        else alert('Error! Ticket Number unique होना चाहिए या अनुमति नहीं है।');
+    });
+
+    // --- 4. LOAN ---
+    async function loadLoans() {
+        const res = await apiFetch('/api/loan');
+        if (!res.ok) return;
+        loanData = await res.json();
+        document.getElementById('loanTableBody').innerHTML = loanData.map(i => `
+            <tr>
+                <td>${i.id}</td><td>${i.loanAccountNo}</td><td>${i.employeeName}</td>
+                <td>${i.loanType}</td><td>${i.sanctionedAmount}</td><td>${i.outstandingAmount}</td>
+                <td class="badge status-${i.status}">${i.status}</td>
+                ${isAdmin() ? `<td class="actions">
+                    <button class="btn-sm btn-blue" onclick="editLoan(${i.id})">Edit</button>
+                    <button class="btn-sm btn-green" onclick="patchStatus('/api/loan/${i.id}/status','CLOSED',loadLoans)">Close</button>
+                    <button class="btn-sm btn-red" onclick="deleteItem('/api/loan/${i.id}',loadLoans)">Delete</button>
+                </td>` : ''}
+            </tr>`).join('');
+    }
+    function editLoan(id) {
+        const i = loanData.find(x => x.id === id);
+        editIds.loan = id;
+        l_loanAccountNo.value = i.loanAccountNo; l_employeeName.value = i.employeeName;
+        l_loanType.value = i.loanType; l_sanctionedAmount.value = i.sanctionedAmount;
+        l_outstandingAmount.value = i.outstandingAmount ?? '';
+        l_formTitle.innerText = `लोन रिकॉर्ड एडिट करें (ID: ${id})`;
+        l_submitBtn.innerText = 'अपडेट सेव करें'; l_cancelBtn.style.display = 'block';
+    }
+    function resetLoanForm() {
+        editIds.loan = null; loanForm.reset();
+        l_formTitle.innerText = 'नया लोन रिकॉर्ड जोड़ें';
+        l_submitBtn.innerText = 'लोन रिकॉर्ड सेव करें'; l_cancelBtn.style.display = 'none';
+    }
+    document.getElementById('loanForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const isEdit = editIds.loan !== null;
+        const url = isEdit ? `/api/loan/${editIds.loan}` : '/api/loan';
+        const res = await apiFetch(url, {
+            method: isEdit ? 'PUT' : 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({
+                loanAccountNo: l_loanAccountNo.value, employeeName: l_employeeName.value,
+                loanType: l_loanType.value, sanctionedAmount: parseFloat(l_sanctionedAmount.value),
+                outstandingAmount: l_outstandingAmount.value ? parseFloat(l_outstandingAmount.value) : null,
+                status: isEdit ? loanData.find(x => x.id === editIds.loan).status : 'ACTIVE'
+            })
+        });
+        if (res.ok) { alert('लोन रिकॉर्ड सफलतापूर्वक सेव हुआ!'); resetLoanForm(); if (canView()) loadLoans(); }
+        else alert('Error! Loan Account No unique होना चाहिए या अनुमति नहीं है।');
+    });
+
+       // --- 5. USERS (Admin Only) ---
+    async function loadUsers() {
+        const res = await apiFetch('/api/users');
+        if (!res.ok) return;
+        usersData = await res.json();
+        document.getElementById('userTableBody').innerHTML = usersData.map(u => `
+            <tr>
+                <td>${u.id}</td>
+                <td>${u.username}</td>
+                <td>${u.fullName || '-'}</td>
+                <td><b>${u.role}</b></td>
+                <td><b>${u.department || 'ALL'}</b></td>
+                <td class="badge ${u.active ? 'status-ACTIVE_USER' : 'status-INACTIVE_USER'}">${u.active ? 'ACTIVE' : 'DEACTIVATED'}</td>
+                <td class="actions">
+                    <button class="btn-sm btn-blue" onclick="editUser(${u.id})">Edit</button>
+                    <button class="btn-sm ${u.active ? 'btn-red' : 'btn-green'}" onclick="toggleUserActive(${u.id}, ${!u.active})">
+                        ${u.active ? 'Deactivate' : 'Activate'}
+                    </button>
+                </td>
+            </tr>`).join('');
+    }
+
+    function editUser(id) {
+        const u = usersData.find(x => x.id === id);
+        if (!u) return;
+        editIds.user = id;
+        u_username.value = u.username;
+        u_username.disabled = true;
+        u_password.value = '';
+        u_password.required = false;
+        u_fullName.value = u.fullName || '';
+        u_role.value = u.role;
+        u_department.value = u.department || 'ALL';
+        u_formTitle.innerText = `यूज़र एडिट करें (ID: ${id})`;
+        u_submitBtn.innerText = 'यूज़र अपडेट करें';
+        u_cancelBtn.style.display = 'block';
+    }
+
+    function resetUserForm() {
+        editIds.user = null;
+        userForm.reset();
+        u_username.disabled = false;
+        u_password.required = true;
+        u_department.value = 'ALL';
+        u_formTitle.innerText = 'नया यूज़र बनाएँ';
+        u_submitBtn.innerText = 'यूज़र सेव करें';
+        u_cancelBtn.style.display = 'none';
+    }
+
+    async function toggleUserActive(id, newActive) {
+        const res = await apiFetch(`/api/users/${id}/status?active=${newActive}`, { method: 'PATCH' });
+        if (res.ok) loadUsers();
+        else alert('स्टेटस बदलने में एरर आया!');
+    }
+
+       async function saveUser(e) {
+        e.preventDefault(); // पेज रीलोड और लॉगआउट रोकता है
+
+        const isEdit = editIds.user !== null;
+        const usernameEl = document.getElementById('u_username');
+        const passwordEl = document.getElementById('u_password');
+        const fullNameEl = document.getElementById('u_fullName');
+        const roleEl = document.getElementById('u_role');
+        const deptEl = document.getElementById('u_department');
+
+        if (!isEdit && !passwordEl.value) {
+            alert('नए यूज़र के लिए पासवर्ड ज़रूरी है!');
+            return false;
+        }
+
+        const url = isEdit ? `/api/users/${editIds.user}` : '/api/users';
+        try {
+            const res = await apiFetch(url, {
+                method: isEdit ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: usernameEl.value.trim(),
+                    password: passwordEl.value,
+                    fullName: fullNameEl.value.trim(),
+                    role: roleEl.value,
+                    department: deptEl ? deptEl.value : 'ALL',
+                    active: isEdit ? (usersData.find(x => x.id === editIds.user)?.active ?? true) : true
+                })
+            });
+
+            if (res.ok) {
+                alert(isEdit ? 'यूज़र सफलतापूर्वक अपडेट हुआ!' : 'यूज़र सफलतापूर्वक सेव हुआ!');
+                resetUserForm();
+                loadUsers();
+            } else {
+                const errText = await res.text();
+                alert(`Error (${res.status}): ${errText}`);
+            }
+        } catch (err) {
+            alert('नेटवर्क/कोड एरर: ' + err.message);
+        }
+        return false;
+    }
+
+
+
+</script>
+</body>
+</html>
